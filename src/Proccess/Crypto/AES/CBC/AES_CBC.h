@@ -1,6 +1,7 @@
 #ifndef AES_CBC_H
 #define AES_CBC_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(_WIN32)

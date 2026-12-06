@@ -1,6 +1,7 @@
 #ifndef AES_CTR_H
 #define AES_CTR_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(_WIN32)

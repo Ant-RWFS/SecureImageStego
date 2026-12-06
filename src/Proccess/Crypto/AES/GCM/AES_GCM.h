@@ -1,6 +1,7 @@
 #ifndef AES_GCM_H
 #define AES_GCM_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(_WIN32)
