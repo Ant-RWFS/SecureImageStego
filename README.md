@@ -149,9 +149,8 @@ the framing header and the 36-byte integrity trailer (`SH3\x01` + 32-byte
 digest). A 1920×1080 RGB image at 1 bit/channel holds about 760 KB.
 
 ## Building from source
-
-### Prerequisites
-
+### Windows
+#### Prerequisites
 - Windows 10/11 x64
 - Python 3.11+ (developed on 3.15)
 - **Either** Visual Studio 2022 with the C++ workload, **or** MinGW-w64
@@ -171,16 +170,31 @@ MinGW64 GCC:
 ```bat
 tools\build_mingw64_gcc.bat
 ```
-
 Expected output:
 
 ```
 build\crypto\aes\dll\{aes,ctr,cbc,gcm}.dll
 build\crypto\sha3\dll\sha3.dll
 ```
-
 The resulting DLLs require an x64 CPU with **AES-NI** and **PCLMULQDQ**
 (Intel Westmere / AMD Bulldozer or newer, i.e. anything from ~2011 onwards).
+
+### Linux
+#### Prerequisites
+- Linux Debian x64
+- Python 3.11+ (developed on 3.15)
+
+```bash
+sudo apt update && sudo apt install -y python3-venv build-essential libgtk-3-0
+python3 -m venv venv && . venv/bin/activate
+pip install -r requirements-linux.txt
+pip install pyinstaller
+pip install zenity
+
+tools/build_linux_gcc.sh
+tools/setup_linux.sh
+```
+An executable file will be generated in folder **dist/SecureImageStego**.
 
 ### 2. Python application
 
@@ -195,6 +209,7 @@ venv\Scripts\python.exe Main.py
 `Test.py` is a self-contained `unittest` suite (no pytest required) that
 verifies the native DLLs against official known-answer vectors.
 
+### Windows
 ```bat
 venv\Scripts\python.exe Test.py -v
 venv\Scripts\python.exe Test.py --dll-root test\gcc_dll
@@ -204,6 +219,12 @@ venv\Scripts\python.exe Test.py --list-vectors
 It generates one suite per build root (`Msvc*`, `Gcc*`) and, when both exist,
 a `CrossMsvcGccTests` class that feeds identical random inputs to both builds
 and asserts bit-identical output.
+
+### Linux
+```bash
+python Test.py --dll-root build/crypto
+python Test.py --dll-root build/crypto -v
+```
 
 | Vector set                  | Source                                                |
 | --------------------------- | ----------------------------------------------------- |
