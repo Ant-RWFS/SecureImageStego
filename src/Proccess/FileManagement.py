@@ -2,6 +2,13 @@ from pathlib import Path
 import hashlib
 import sys
 
+_LIB_PREFIX = '' if sys.platform == 'win32' else 'lib'
+_LIB_SUFFIX = {'win32': '.dll', 'darwin': '.dylib'}.get(sys.platform, '.so')
+
+
+def library_filename(_name: str) -> str:
+    return f'{_LIB_PREFIX}{_name}{_LIB_SUFFIX}'
+
 
 class Paths:
     root_cache = None
@@ -39,7 +46,7 @@ class Paths:
         if cached is not None and cached.exists():
             return cached
 
-        dll = cls.build_path() / 'crypto' / f'{_module}' / 'dll' / f'{_name}.dll'
+        dll = cls.build_path() / 'crypto' / f'{_module}' / 'dll' / library_filename(_name)
         if dll.exists():
             cls.dll_cache[key] = dll
             return dll

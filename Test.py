@@ -177,13 +177,27 @@ VECTOR_SOURCES = [
 
 
 def dll_paths(root: Path) -> dict[str, Path]:
-    """Map logical name -> expected DLL path for one build root."""
+    """Map logical name -> expected library path for one build root.
+
+    Windows builds produce ``aes.dll``; Linux and macOS produce ``libaes.so``
+    and ``libaes.dylib``. The ``<module>/dll`` directory layout is identical.
+    """
+    if sys.platform == "win32":
+        prefix, suffix = "", ".dll"
+    elif sys.platform == "darwin":
+        prefix, suffix = "lib", ".dylib"
+    else:
+        prefix, suffix = "lib", ".so"
+
+    def lib(module: str, name: str) -> Path:
+        return Path(root) / module / "dll" / f"{prefix}{name}{suffix}"
+
     return {
-        "aes": Path(root) / "aes" / "dll" / "aes.dll",
-        "ctr": Path(root) / "aes" / "dll" / "ctr.dll",
-        "cbc": Path(root) / "aes" / "dll" / "cbc.dll",
-        "gcm": Path(root) / "aes" / "dll" / "gcm.dll",
-        "sha3": Path(root) / "sha3" / "dll" / "sha3.dll",
+        "aes": lib("aes", "aes"),
+        "ctr": lib("aes", "ctr"),
+        "cbc": lib("aes", "cbc"),
+        "gcm": lib("aes", "gcm"),
+        "sha3": lib("sha3", "sha3"),
     }
 
 
@@ -589,20 +603,23 @@ class InterfaceTests:
     def test_cpu_flag(self):
         self.assertTrue(self.native.cpu_has_aes_ni(), "cpu_has_aes_ni() returned 0")
 
-    def test_dlls_are_x64(self):
-        """Every DLL must be a 64-bit PE, matching the interpreter."""
+    def test_libraries_match_host_arch(self):
+        """Every library must be 64-bit and match the interpreter's architecture."""
         import struct
         self.assertEqual(struct.calcsize("P"), 8, "interpreter is not 64-bit")
         for name, path in dll_paths(self.dll_root).items():
-            with open(path, "rb") as fh:
-                head = fh.read(0x40)
-            self.assertEqual(head[:2], b"MZ", f"{name} is not a PE file")
-            with open(path, "rb") as fh:
-                fh.seek(0x3C)
-                pe = int.from_bytes(fh.read(4), "little")
-                fh.seek(pe + 4)
-                machine = int.from_bytes(fh.read(2), "little")
-            self.assertEqual(machine, 0x8664, f"{name} is not x86-64 (machine=0x{machine:04X})")
+            data = path.read_bytes()
+            if sys.platform == "win32":
+                self.assertEqual(data[:2], b"MZ", f"{name} is not a PE file")
+                pe = int.from_bytes(data[0x3C:0x40], "little")
+                machine = int.from_bytes(data[pe + 4:pe + 6], "little")
+                self.assertEqual(machine, 0x8664, f"{name} is not x86-64 PE")
+            else:
+                self.assertEqual(data[:4], b"\x7fELF", f"{name} is not an ELF file")
+                self.assertEqual(data[4], 2, f"{name} is not a 64-bit ELF")
+                self.assertEqual(data[5], 1, f"{name} is not a little-endian ELF")
+                machine = int.from_bytes(data[0x12:0x14], "little")
+                self.assertEqual(machine, 62, f"{name} is not x86-64 ELF")
 
 
 class FingerprintTests:
